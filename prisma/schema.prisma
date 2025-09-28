@@ -1,0 +1,232 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  phone     String?
+  role      UserRole @default(FARMER)
+  language  String   @default("en")
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  farms           Farm[]
+  diseaseCases    DiseaseCase[]
+  communityPosts  CommunityPost[]
+  financeRecords  FinanceRecord[]
+  notifications   Notification[]
+
+  @@map("users")
+}
+
+model Farm {
+  id          String  @id @default(cuid())
+  name        String
+  location    Json    // {lat: number, lng: number, address: string}
+  size        Float   // in acres
+  soilProfile String? // reference to soil profile
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plots         Plot[]
+  soilReports   SoilReport[]
+  financeRecords FinanceRecord[]
+
+  @@map("farms")
+}
+
+model Plot {
+  id          String   @id @default(cuid())
+  name        String
+  area        Float    // in acres
+  cropHistory Json     // array of crop history
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  farmId        String
+  farm          Farm          @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  soilReports   SoilReport[]
+  diseaseCases  DiseaseCase[]
+
+  @@map("plots")
+}
+
+model SoilReport {
+  id        String   @id @default(cuid())
+  date      DateTime @default(now())
+  pH        Float
+  nitrogen  Float    // N in ppm
+  phosphorus Float   // P in ppm
+  potassium Float    // K in ppm
+  moisture  Float    // moisture percentage
+  notes     String?
+  source    SoilSource @default(LAB)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  plotId String
+  plot   Plot   @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  farmId String
+  farm   Farm   @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@map("soil_reports")
+}
+
+model DiseaseCase {
+  id           String        @id @default(cuid())
+  imageUrl     String
+  predictedLabel String
+  confidence   Float
+  severity     DiseaseSeverity
+  treatments   Json          // array of treatment recommendations
+  reviewedBy   String?       // expert user ID
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  // Relations
+  plotId String
+  plot   Plot   @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("disease_cases")
+}
+
+model WeatherLog {
+  id          String   @id @default(cuid())
+  location    Json     // {lat: number, lng: number}
+  date        DateTime
+  temperature Float
+  humidity    Float
+  precipitation Float
+  forecastMeta Json?   // additional forecast data
+  createdAt   DateTime @default(now())
+
+  @@map("weather_logs")
+}
+
+model PestAlert {
+  id            String   @id @default(cuid())
+  cropType      String
+  location      Json     // {lat: number, lng: number}
+  predictedDate DateTime
+  recommendations Json   // array of recommendations
+  createdAt     DateTime @default(now())
+
+  @@map("pest_alerts")
+}
+
+model MarketPrice {
+  id        String   @id @default(cuid())
+  crop      String
+  mandi     String
+  date      DateTime
+  price     Float
+  unit      String   @default("quintal")
+  createdAt DateTime @default(now())
+
+  @@map("market_prices")
+}
+
+model FinanceRecord {
+  id       String         @id @default(cuid())
+  date     DateTime
+  type     TransactionType
+  amount   Float
+  category String
+  description String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  farmId String
+  farm   Farm   @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("finance_records")
+}
+
+model CommunityPost {
+  id        String   @id @default(cuid())
+  content   String
+  media     Json?    // array of media URLs
+  replies   Json?    // array of reply objects
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("community_posts")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  title     String
+  message   String
+  type      NotificationType
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  // Relations
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+// Enums
+enum UserRole {
+  FARMER
+  EXPERT
+  ADMIN
+}
+
+enum SoilSource {
+  LAB
+  SATELLITE
+  IOT
+  MANUAL
+}
+
+enum DiseaseSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  INVESTMENT
+}
+
+enum NotificationType {
+  DISEASE_ALERT
+  WEATHER_ALERT
+  MARKET_UPDATE
+  PEST_ALERT
+  SYSTEM
+}
+
+
